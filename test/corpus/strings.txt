@@ -1,0 +1,145 @@
+==================
+Strings
+==================
+
+"hello"
+""
+"a \"quoted\" word\n"
+
+---
+
+(source_file
+  (expression_statement
+    (string
+      (string_content)))
+  (expression_statement
+    (string))
+  (expression_statement
+    (string
+      (string_content)
+      (escape_sequence)
+      (string_content)
+      (escape_sequence)
+      (string_content)
+      (escape_sequence))))
+
+==================
+A string is not a comment
+==================
+
+"// not a comment"
+" /* nor this */ "
+
+---
+
+(source_file
+  (expression_statement
+    (string
+      (string_content)))
+  (expression_statement
+    (string
+      (string_content))))
+
+==================
+Template strings
+==================
+
+`hello {name}`
+``
+`{a + b} and {f(x)}`
+
+---
+
+(source_file
+  (expression_statement
+    (template_string
+      (string_content)
+      (interpolation
+        (identifier))))
+  (expression_statement
+    (template_string))
+  (expression_statement
+    (template_string
+      (interpolation
+        (binary_expression
+          (identifier)
+          (identifier)))
+      (string_content)
+      (interpolation
+        (call_expression
+          (identifier)
+          (argument_list
+            (identifier)))))))
+
+==================
+Escapes in a template
+==================
+
+`a \{literal\} brace and \` tick`
+
+---
+
+(source_file
+  (expression_statement
+    (template_string
+      (string_content)
+      (escape_sequence)
+      (string_content)
+      (escape_sequence)
+      (string_content)
+      (escape_sequence)
+      (string_content))))
+
+==================
+Nested templates
+==================
+
+`outer {`inner {x}`}`
+
+---
+
+(source_file
+  (expression_statement
+    (template_string
+      (string_content)
+      (interpolation
+        (template_string
+          (string_content)
+          (interpolation
+            (identifier)))))))
+
+==================
+An object inside an interpolation
+==================
+
+`{ {a: 1}.a }`
+
+---
+
+(source_file
+  (expression_statement
+    (template_string
+      (interpolation
+        (member_expression
+          (object
+            (pair
+              (identifier)
+              (number)))
+          (identifier))))))
+
+==================
+A multi-line template
+==================
+
+`line one
+  // still text
+line {n}`
+
+---
+
+(source_file
+  (expression_statement
+    (template_string
+      (string_content)
+      (interpolation
+        (identifier)))))

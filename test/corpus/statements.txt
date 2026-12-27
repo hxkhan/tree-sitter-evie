@@ -1,0 +1,235 @@
+==================
+If and else
+==================
+
+if a { b() } else if c { d() } else { e() }
+
+---
+
+(source_file
+  (if_statement
+    (identifier)
+    (block
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list))))
+    (if_statement
+      (identifier)
+      (block
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list))))
+      (block
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list)))))))
+
+==================
+While
+==================
+
+while i < 10 {
+    i += 1
+    if i == 5 { continue }
+    break
+}
+
+---
+
+(source_file
+  (while_statement
+    (binary_expression
+      (identifier)
+      (number))
+    (block
+      (assignment_statement
+        (identifier)
+        (number))
+      (if_statement
+        (binary_expression
+          (identifier)
+          (number))
+        (block
+          (continue_statement)))
+      (break_statement))))
+
+==================
+For loops
+==================
+
+for x in xs { }
+for i, x in xs { }
+for (i, x) in xs { }
+for (x in xs) { }
+
+---
+
+(source_file
+  (for_statement
+    (identifier)
+    (identifier)
+    (block))
+  (for_statement
+    (identifier)
+    (identifier)
+    (identifier)
+    (block))
+  (for_statement
+    (identifier)
+    (identifier)
+    (identifier)
+    (block))
+  (for_statement
+    (identifier)
+    (identifier)
+    (block)))
+
+==================
+Switch with a value
+==================
+
+switch x {
+    case 1, 2:
+        echo "low"
+    case 3 => echo "three"
+    default:
+        echo "other"
+}
+
+---
+
+(source_file
+  (switch_statement
+    (identifier)
+    (switch_body
+      (case_clause
+        (number)
+        (number)
+        (echo_statement
+          (string
+            (string_content))))
+      (case_clause
+        (number)
+        (echo_statement
+          (string
+            (string_content))))
+      (default_clause
+        (echo_statement
+          (string
+            (string_content)))))))
+
+==================
+Switch without a value
+==================
+
+switch {
+    case x < 0: return -1
+    default: return 1
+}
+
+---
+
+(source_file
+  (switch_statement
+    (switch_body
+      (case_clause
+        (binary_expression
+          (identifier)
+          (number))
+        (return_statement
+          (unary_expression
+            (number))))
+      (default_clause
+        (return_statement
+          (number))))))
+
+==================
+Atomic
+==================
+
+atomic {
+    count += 1
+}
+
+---
+
+(source_file
+  (atomic_statement
+    (block
+      (assignment_statement
+        (identifier)
+        (number)))))
+
+==================
+Return and echo
+==================
+
+fn f() {
+    echo x
+    return
+}
+fn g() { return 1 }
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (block
+      (echo_statement
+        (identifier))
+      (return_statement)))
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (block
+      (return_statement
+        (number)))))
+
+==================
+Semicolons
+==================
+
+a(); b();
+;c()
+
+---
+
+(source_file
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list)))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list)))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list))))
+
+==================
+Comments
+==================
+
+// line
+x := 1 // trailing
+/* block
+   comment */
+/** doc */
+
+---
+
+(source_file
+  (comment)
+  (variable_declaration
+    (identifier)
+    (number))
+  (comment)
+  (comment)
+  (comment))

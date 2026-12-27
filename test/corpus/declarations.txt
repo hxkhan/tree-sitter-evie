@@ -1,0 +1,238 @@
+==================
+Package and imports
+==================
+
+package main imports("io", "./math" as mymath,)
+
+---
+
+(source_file
+  (package_clause
+    (identifier)
+    (import_list
+      (import_spec
+        (string
+          (string_content)))
+      (import_spec
+        (string
+          (string_content))
+        (identifier)))))
+
+==================
+Bindings
+==================
+
+x := 1
+var y := 2.5
+const z := "s"
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (number))
+  (variable_declaration
+    (identifier)
+    (number))
+  (variable_declaration
+    (identifier)
+    (string
+      (string_content))))
+
+==================
+Assignment
+==================
+
+x = 1
+a.b[0] += 2
+x %= 3; y /= 4
+
+---
+
+(source_file
+  (assignment_statement
+    (identifier)
+    (number))
+  (assignment_statement
+    (index_expression
+      (member_expression
+        (identifier)
+        (identifier))
+      (number))
+    (number))
+  (assignment_statement
+    (identifier)
+    (number))
+  (assignment_statement
+    (identifier)
+    (number)))
+
+==================
+Function declaration
+==================
+
+fn add(a, b) {
+    return a + b
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list
+      (identifier)
+      (identifier))
+    (block
+      (return_statement
+        (binary_expression
+          (identifier)
+          (identifier))))))
+
+==================
+Arrow functions
+==================
+
+fn double(x) => x * 2
+fn reset() => this.n = 0
+fn say() => echo "hi"
+square := fn(x) => x * x
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list
+      (identifier))
+    (binary_expression
+      (identifier)
+      (number)))
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (assignment_statement
+      (member_expression
+        (identifier)
+        (identifier))
+      (number)))
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (echo_statement
+      (string
+        (string_content))))
+  (variable_declaration
+    (identifier)
+    (function_expression
+      (parameter_list
+        (identifier))
+      (binary_expression
+        (identifier)
+        (identifier)))))
+
+==================
+Variadic parameters
+==================
+
+fn sum(first, ...rest) {}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list
+      (identifier)
+      (variadic_parameter
+        (identifier)))
+    (block)))
+
+==================
+Function values
+==================
+
+run(fn() { return 1 })
+f := fn named(a) { }
+
+---
+
+(source_file
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (function_expression
+          (parameter_list)
+          (block
+            (return_statement
+              (number)))))))
+  (variable_declaration
+    (identifier)
+    (function_expression
+      (identifier)
+      (parameter_list
+        (identifier))
+      (block))))
+
+==================
+Class
+==================
+
+class Point(x, y) {
+    fn len() => this.x + this.y
+}
+
+---
+
+(source_file
+  (class_declaration
+    (identifier)
+    (parameter_list
+      (identifier)
+      (identifier))
+    (block
+      (function_declaration
+        (identifier)
+        (parameter_list)
+        (binary_expression
+          (member_expression
+            (identifier)
+            (identifier))
+          (member_expression
+            (identifier)
+            (identifier)))))))
+
+==================
+Class with a parent
+==================
+
+class Dog(name) : Animal {
+    fn speak() {
+        return super.speak() + "!"
+    }
+}
+
+---
+
+(source_file
+  (class_declaration
+    (identifier)
+    (parameter_list
+      (identifier))
+    (identifier)
+    (block
+      (function_declaration
+        (identifier)
+        (parameter_list)
+        (block
+          (return_statement
+            (binary_expression
+              (call_expression
+                (member_expression
+                  (super)
+                  (identifier))
+                (argument_list))
+              (string
+                (string_content)))))))))

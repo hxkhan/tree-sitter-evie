@@ -16,7 +16,7 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tree-sitter/tree-sitter-evie.git"
+    "url": "git+https://github.com/hxkhan/tree-sitter-evie.git"
   },
   "funding": "",
   "license": "MIT",

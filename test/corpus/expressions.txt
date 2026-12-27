@@ -1,0 +1,377 @@
+==================
+Precedence
+==================
+
+a || b && c == d + e * f
+
+---
+
+(source_file
+  (expression_statement
+    (binary_expression
+      (identifier)
+      (binary_expression
+        (identifier)
+        (binary_expression
+          (identifier)
+          (binary_expression
+            (identifier)
+            (binary_expression
+              (identifier)
+              (identifier))))))))
+
+==================
+Left associativity
+==================
+
+a - b - c
+
+---
+
+(source_file
+  (expression_statement
+    (binary_expression
+      (binary_expression
+        (identifier)
+        (identifier))
+      (identifier))))
+
+==================
+Unary operators
+==================
+
+!a;
+-b + c;
+-a.b
+
+---
+
+(source_file
+  (expression_statement
+    (unary_expression
+      (identifier)))
+  (expression_statement
+    (binary_expression
+      (unary_expression
+        (identifier))
+      (identifier)))
+  (expression_statement
+    (unary_expression
+      (member_expression
+        (identifier)
+        (identifier)))))
+
+==================
+Is
+==================
+
+x is Dog && y is string
+
+---
+
+(source_file
+  (expression_statement
+    (binary_expression
+      (is_expression
+        (identifier)
+        (identifier))
+      (is_expression
+        (identifier)
+        (identifier)))))
+
+==================
+Calls, members and indexes
+==================
+
+a.b(c, d)[0].e
+
+---
+
+(source_file
+  (expression_statement
+    (member_expression
+      (index_expression
+        (call_expression
+          (member_expression
+            (identifier)
+            (identifier))
+          (argument_list
+            (identifier)
+            (identifier)))
+        (number))
+      (identifier))))
+
+==================
+A member named like a keyword
+==================
+
+task.await()
+obj.class
+
+---
+
+(source_file
+  (expression_statement
+    (call_expression
+      (member_expression
+        (identifier)
+        (identifier))
+      (argument_list)))
+  (expression_statement
+    (member_expression
+      (identifier)
+      (identifier))))
+
+==================
+A parenthesis on a new line starts a statement
+==================
+
+x := y
+(a + b).c()
+z := w
+[1, 2].len()
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (identifier))
+  (expression_statement
+    (call_expression
+      (member_expression
+        (parenthesized_expression
+          (binary_expression
+            (identifier)
+            (identifier)))
+        (identifier))
+      (argument_list)))
+  (variable_declaration
+    (identifier)
+    (identifier))
+  (expression_statement
+    (call_expression
+      (member_expression
+        (array
+          (number)
+          (number))
+        (identifier))
+      (argument_list))))
+
+==================
+Slices
+==================
+
+a[1:2]
+a[:2]
+a[1:]
+a[:]
+
+---
+
+(source_file
+  (expression_statement
+    (slice_expression
+      (identifier)
+      (number)
+      (number)))
+  (expression_statement
+    (slice_expression
+      (identifier)
+      (number)))
+  (expression_statement
+    (slice_expression
+      (identifier)
+      (number)))
+  (expression_statement
+    (slice_expression
+      (identifier))))
+
+==================
+Existence checks
+==================
+
+obj.key?
+xs[10]?
+
+---
+
+(source_file
+  (expression_statement
+    (exists_expression
+      (member_expression
+        (identifier)
+        (identifier))))
+  (expression_statement
+    (exists_expression
+      (index_expression
+        (identifier)
+        (number)))))
+
+==================
+Go and await
+==================
+
+t := go work(1)
+r := await t
+v := await t + 1
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (go_expression
+      (call_expression
+        (identifier)
+        (argument_list
+          (number)))))
+  (variable_declaration
+    (identifier)
+    (await_expression
+      (identifier)))
+  (variable_declaration
+    (identifier)
+    (binary_expression
+      (await_expression
+        (identifier))
+      (number))))
+
+==================
+Await groups
+==================
+
+await.all(a, b)
+await.any(a, b)
+await.race(a, b)
+await.timeout(t, 100)
+await.all (a, b)
+
+---
+
+(source_file
+  (expression_statement
+    (await_group_expression
+      (identifier)
+      (argument_list
+        (identifier)
+        (identifier))))
+  (expression_statement
+    (await_group_expression
+      (identifier)
+      (argument_list
+        (identifier)
+        (identifier))))
+  (expression_statement
+    (await_group_expression
+      (identifier)
+      (argument_list
+        (identifier)
+        (identifier))))
+  (expression_statement
+    (await_group_expression
+      (identifier)
+      (argument_list
+        (identifier)
+        (number))))
+  (expression_statement
+    (await_group_expression
+      (identifier)
+      (argument_list
+        (identifier)
+        (identifier)))))
+
+==================
+Catch and throw
+==================
+
+e := catch(risky())
+f := catch { risky() }
+throw "bad"
+throw
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (catch_expression
+      (call_expression
+        (identifier)
+        (argument_list))))
+  (variable_declaration
+    (identifier)
+    (catch_expression
+      (block
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list))))))
+  (expression_statement
+    (throw_expression
+      (string
+        (string_content))))
+  (expression_statement
+    (throw_expression)))
+
+==================
+Arrays and objects
+==================
+
+xs := [1, [2, 3],]
+o := {name: "a", class: 1, nested: {x: 1},}
+empty := {}
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (array
+      (number)
+      (array
+        (number)
+        (number))))
+  (variable_declaration
+    (identifier)
+    (object
+      (pair
+        (identifier)
+        (string
+          (string_content)))
+      (pair
+        (identifier)
+        (number))
+      (pair
+        (identifier)
+        (object
+          (pair
+            (identifier)
+            (number))))))
+  (variable_declaration
+    (identifier)
+    (object)))
+
+==================
+Literals
+==================
+
+nil
+true
+false
+42
+3.14
+
+---
+
+(source_file
+  (expression_statement
+    (nil))
+  (expression_statement
+    (true))
+  (expression_statement
+    (false))
+  (expression_statement
+    (number))
+  (expression_statement
+    (number)))

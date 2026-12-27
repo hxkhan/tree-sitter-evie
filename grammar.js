@@ -7,21 +7,18 @@
 /// <reference types="tree-sitter-cli/dsl" />
 // @ts-check
 
+// The grammar follows Evie's own parser (parser/parser.go in hxkhan/evie).
+// Binary operators have the precedence that parser gives them; a prefix
+// operator binds tighter than any of them, and a call, member or index tighter
+// still.
 const PREC = {
-  assignment: 1,
-  logical_or: 2,
-  logical_and: 3,
-  inclusive_or: 4,
-  exclusive_or: 5,
-  bit_and: 6,
-  equality: 7,
-  relational: 8,
-  shift: 9,
-  additive: 10,
-  multiplicative: 11,
-  unary: 12,
-  call: 13,
-  member: 14,
+  or: 1,
+  and: 2,
+  compare: 3, // < > <= >= == != and is
+  add: 4,
+  multiply: 5,
+  unary: 6,
+  postfix: 7,
 };
 
 export default grammar({
@@ -29,407 +26,375 @@ export default grammar({
 
   word: $ => $.identifier,
 
-  conflicts: $ => [
-    [$._expression, $.object_literal],
-  ],
+  extras: $ => [/\s/, $.comment],
+
+  supertypes: $ => [$.statement, $.expression],
 
   rules: {
     source_file: $ => seq(
       optional($.package_clause),
-      repeat($._statement)
+      repeat(choice($.statement, ';')),
     ),
 
+    // package main imports("io", "./math" as mymath)
     package_clause: $ => seq(
-      $._keyword_package,
+      'package',
       field('name', $.identifier),
-      optional($.import_clause)
+      optional($.import_list),
     ),
 
-    import_clause: $ => seq(
-      $._keyword_imports,
-      '(',
-      commaSep($.string),
-      ')'
+    import_list: $ => seq('imports', '(', commaSep($.import_spec), ')'),
+
+    import_spec: $ => seq(
+      field('path', $.string),
+      optional(seq('as', field('alias', $.identifier))),
     ),
 
-    _statement: $ => choice(
+    // --- Statements ---
+
+    statement: $ => choice(
       $.function_declaration,
+      $.class_declaration,
       $.variable_declaration,
       $.assignment_statement,
       $.if_statement,
       $.while_statement,
       $.for_statement,
+      $.switch_statement,
+      $.atomic_statement,
       $.return_statement,
       $.break_statement,
       $.continue_statement,
       $.echo_statement,
-      $.throw_statement,
-      $.struct_definition,
-      $.switch_statement,
       $.expression_statement,
-      $.comment,
     ),
 
-    expression_statement: $ => seq($._expression, optional(';')),
+    expression_statement: $ => $.expression,
 
-    // --- Functions ---
-    function_declaration: $ => seq(
-      $._keyword_fn,
-      field('name', $.identifier),
-      $.parameter_list,
-      optional(seq('->', field('return_type', $._type_identifier))),
-      choice(
-        field('body', $.block),
-        seq('=>', field('body', $._expression))
-      )
-    ),
+    block: $ => seq('{', repeat(choice($.statement, ';')), '}'),
 
-    lambda_expression: $ => seq(
-      $._keyword_fn,
-      $.parameter_list,
-      optional(seq('->', field('return_type', $._type_identifier))), // FIX: Also added to lambdas if needed
-      choice(
-        field('body', $.block),
-        seq('=>', field('body', $._expression))
-      )
-    ),
-
-    // FIX: Changed from commaSep($.identifier) to a dedicated parameter node
-    parameter_list: $ => seq('(', commaSep($.parameter_declaration), ')'),
-
-    // FIX: New node to handle both typed and untyped parameters
-    parameter_declaration: $ => seq(
-      field('name', $.identifier),
-      optional(seq(':', field('type', $._type_identifier)))
-    ),
-
-    // --- Variables & Assignments ---
-    // FIX 1: Added optional trailing semicolon to match expression_statement
-    // and avoid ambiguous line-by-line parsing failures.
+    // x := 1, const x := 1 and var x := 1; only var makes a binding that can
+    // be assigned again
     variable_declaration: $ => seq(
-      choice($._keyword_var, $._keyword_let),
+      optional(field('kind', choice('var', 'const'))),
       field('name', $.identifier),
-      optional(seq(':', field('type', $._type_identifier))),
-      optional(seq('=', field('value', $._expression))),
-      optional(';')
-    ),
-
-    assignment_statement: $ => prec.left(PREC.assignment, seq(
-      field('left', $._expression),
-      field('operator', choice('=', '+=', '-=', '*=', '/=', '%=')),
-      field('right', $._expression)
-    )),
-
-    // --- Control Flow ---
-    if_statement: $ => prec.left(20, seq(
-      $._keyword_if,
-      field('condition', $._expression),
-      field('consequence', $.block),
-      optional($.else_clause)
-    )),
-
-    else_clause: $ => seq(
-      $._keyword_else,
-      choice($.block, $.if_statement)
-    ),
-
-    while_statement: $ => prec.left(20, seq(
-      $._keyword_while,
-      field('condition', $._expression),
-      field('body', $.block)
-    )),
-
-    for_statement: $ => prec.left(20, seq(
-      $._keyword_for,
-      field('left', $.for_iterator),
       ':=',
-      field('right', $._expression),
-      field('body', $.block)
+      field('value', $.expression),
+    ),
+
+    assignment_statement: $ => seq(
+      field('left', $.expression),
+      field('operator', choice('=', '+=', '-=', '*=', '/=', '%=')),
+      field('right', $.expression),
+    ),
+
+    // `fn name() {}` at the start of a statement declares name; anywhere else
+    // it is a value
+    function_declaration: $ => prec(1, seq(
+      'fn',
+      field('name', $.identifier),
+      field('parameters', $.parameter_list),
+      $._function_body,
     )),
 
-    // FIX 2: Removed $.parenthesized_expression from for_iterator.
-    // Reusing parenthesized_expression (which allows comma-separated expressions)
-    // here created ambiguity. A for-iterator is either one or two identifiers.
-    for_iterator: $ => choice(
-      $.identifier,
-      seq($.identifier, ',', $.identifier),
+    _function_body: $ => choice(
+      field('body', $.block),
+      seq('=>', field('body', $._arrow_body)),
     ),
 
-    return_statement: $ => prec.left(20, seq($._keyword_return, optional($._expression))),
-    break_statement: $ => $._keyword_break,
-    continue_statement: $ => $._keyword_continue,
-    echo_statement: $ => seq($._keyword_echo, $._expression),
-    throw_statement: $ => seq($._keyword_throw, $._expression),
+    // an arrow body is a value, or an assignment or echo, as in
+    // `fn reset() => this.n = 0`
+    _arrow_body: $ => prec.right(choice(
+      $.expression,
+      $.assignment_statement,
+      $.echo_statement,
+    )),
 
+    parameter_list: $ => seq(
+      '(',
+      commaSep(choice($.identifier, $.variadic_parameter)),
+      ')',
+    ),
+
+    variadic_parameter: $ => seq('...', field('name', $.identifier)),
+
+    // class Dog(name, age) : Animal { ... }
+    class_declaration: $ => seq(
+      'class',
+      optional(field('name', $.identifier)),
+      field('fields', $.parameter_list),
+      optional(seq(':', field('parent', $.identifier))),
+      field('body', $.block),
+    ),
+
+    if_statement: $ => seq(
+      'if',
+      field('condition', $.expression),
+      field('consequence', $.block),
+      optional(seq('else', field('alternative', choice($.block, $.if_statement)))),
+    ),
+
+    while_statement: $ => seq(
+      'while',
+      field('condition', $.expression),
+      field('body', $.block),
+    ),
+
+    // for x in xs, for i, x in xs, for (i, x) in xs and for (x in xs)
+    for_statement: $ => seq(
+      'for',
+      choice(
+        seq($._for_variables, 'in', field('collection', $.expression)),
+        seq('(', $._for_variables, ')', 'in', field('collection', $.expression)),
+        seq('(', $._for_variables, 'in', field('collection', $.expression), ')'),
+      ),
+      field('body', $.block),
+    ),
+
+    _for_variables: $ => choice(
+      field('item', $.identifier),
+      seq(field('index', $.identifier), ',', field('item', $.identifier)),
+    ),
+
+    // switch x { case 1, 2: ... default: ... }; without a value each case is
+    // a condition
     switch_statement: $ => seq(
-      $._keyword_switch,
-      optional(seq(field('name', $.identifier), ':=')),
-      field('value', $._expression),
-      '{',
-      repeat($.case_clause),
-      // FIX 3: Added optional default_clause so `default: ...` can be parsed.
-      optional($.default_clause),
-      '}'
+      'switch',
+      optional(field('value', $.expression)),
+      field('body', $.switch_body),
     ),
+
+    // `switch {` always opens the cases, never an object to switch on
+    switch_body: $ => prec(1, seq(
+      '{',
+      repeat(choice($.case_clause, $.default_clause)),
+      '}',
+    )),
 
     case_clause: $ => seq(
-      $._keyword_case,
-      field('value', $._expression),
-      ':',
-      repeat($._statement)
+      'case',
+      field('value', $.expression),
+      repeat(seq(',', field('value', $.expression))),
+      choice(':', '=>'),
+      repeat(choice($.statement, ';')),
     ),
 
-    // FIX 3 (cont): New default_clause node.
     default_clause: $ => seq(
-      $._keyword_default,
-      ':',
-      repeat($._statement)
+      'default',
+      choice(':', '=>'),
+      repeat(choice($.statement, ';')),
     ),
 
-    // --- Types ---
-    // FIX 4: Replaced parameter_list (identifiers only) with struct_field_list
-    // so struct definitions can carry typed fields: struct Foo(x: int, y: float) {}
-    struct_definition: $ => seq(
-      $._keyword_struct,
-      field('name', $.identifier),
-      $.struct_field_list,
-      optional(seq(':', field('parent', $._type_identifier))),
-      field('body', $.block)
-    ),
+    atomic_statement: $ => seq('atomic', field('body', $.block)),
 
-    struct_field_list: $ => seq(
-      '(',
-      commaSep($.struct_field),
-      ')'
-    ),
-
-    struct_field: $ => seq(
-      field('name', $.identifier),
-      optional(seq(':', field('type', $._type_identifier)))
-    ),
-
-    _type_identifier: $ => $.identifier,
+    // the value must start on the line of the keyword; the grammar cannot
+    // see line breaks, so it takes a value that follows on the next line too
+    return_statement: $ => prec.right(seq('return', optional($.expression))),
+    break_statement: _ => 'break',
+    continue_statement: _ => 'continue',
+    echo_statement: $ => seq('echo', $.expression),
 
     // --- Expressions ---
-    _expression: $ => choice(
+
+    expression: $ => choice(
       $.identifier,
       $.number,
       $.string,
-      $.template_literal,
+      $.template_string,
       $.nil,
-      $.boolean,
-      $.binary_expression,
-      $.unary_expression,
-      // FIX 5: Split postfix (++ / --) into its own node so both
-      // prefix `++x` and postfix `x++` are supported unambiguously.
-      $.postfix_expression,
+      $.true,
+      $.false,
+      $.super,
+      $.array,
+      $.object,
+      $.function_expression,
       $.parenthesized_expression,
+      $.unary_expression,
+      $.binary_expression,
+      $.is_expression,
       $.call_expression,
       $.member_expression,
       $.index_expression,
-      $.object_literal,
-      $.array_literal,
-      $.lambda_expression,
-      $.await_expression,
-      $.catch_expression,
+      $.slice_expression,
+      $.exists_expression,
       $.go_expression,
+      $.await_expression,
+      $.await_group_expression,
+      $.catch_expression,
+      $.throw_expression,
     ),
 
-    nil: $ => $._keyword_nil,
-    boolean: $ => choice($._keyword_true, $._keyword_false),
+    nil: _ => 'nil',
+    true: _ => 'true',
+    false: _ => 'false',
+    super: _ => 'super',
 
-    // Parenthesized expression: a single expression in parens.
-    // commaSep was removed to avoid ambiguity with argument_list / for_iterator.
-    parenthesized_expression: $ => seq('(', $._expression, ')'),
+    parenthesized_expression: $ => seq('(', $.expression, ')'),
+
+    function_expression: $ => seq(
+      'fn',
+      optional(field('name', $.identifier)),
+      field('parameters', $.parameter_list),
+      $._function_body,
+    ),
+
+    unary_expression: $ => prec(PREC.unary, seq(
+      field('operator', choice('!', '-', '+')),
+      field('operand', $.expression),
+    )),
 
     binary_expression: $ => {
+      /** @type {[number, string][]} */
       const table = [
-        [PREC.logical_or, '||'],
-        [PREC.logical_and, '&&'],
-        [PREC.equality, '=='],
-        [PREC.equality, '!='],
-        [PREC.relational, '<'],
-        [PREC.relational, '<='],
-        [PREC.relational, '>'],
-        [PREC.relational, '>='],
-        [PREC.relational, $._keyword_is],
-        [PREC.shift, '<<'],
-        [PREC.shift, '>>'],
-        [PREC.additive, '+'],
-        [PREC.additive, '-'],
-        [PREC.multiplicative, '*'],
-        [PREC.multiplicative, '/'],
-        [PREC.multiplicative, '%'],
+        [PREC.or, '||'],
+        [PREC.and, '&&'],
+        [PREC.compare, '=='],
+        [PREC.compare, '!='],
+        [PREC.compare, '<'],
+        [PREC.compare, '<='],
+        [PREC.compare, '>'],
+        [PREC.compare, '>='],
+        [PREC.add, '+'],
+        [PREC.add, '-'],
+        [PREC.multiply, '*'],
+        [PREC.multiply, '/'],
+        [PREC.multiply, '%'],
       ];
-
       return choice(...table.map(([precedence, operator]) => prec.left(precedence, seq(
-        field('left', $._expression),
-        field('operator', alias(operator, $.operator)),
-        field('right', $._expression)
+        field('left', $.expression),
+        field('operator', operator),
+        field('right', $.expression),
       ))));
     },
 
-    // Prefix unary: !, -, ++x, --x
-    unary_expression: $ => prec(PREC.unary, seq(
-      field('operator', choice('!', '-', '++', '--')),
-      field('argument', $._expression)
+    // x is Dog, x is string
+    is_expression: $ => prec.left(PREC.compare, seq(
+      field('value', $.expression),
+      'is',
+      field('type', $.expression),
     )),
 
-    // FIX 5 (cont): Postfix unary: x++, x--
-    postfix_expression: $ => prec(PREC.unary + 1, seq(
-      field('argument', $._expression),
-      field('operator', choice('++', '--'))
+    // A '(' or '[' that starts a line starts a new statement in Evie; it does
+    // not call or index what the line before ended with. The grammar gets
+    // close to that by taking them as a call or an index only when they touch
+    // what they follow.
+    call_expression: $ => prec(PREC.postfix, seq(
+      field('function', $.expression),
+      field('arguments', $.argument_list),
     )),
 
-    call_expression: $ => prec(PREC.call, seq(
-      field('function', $._expression),
-      field('arguments', $.argument_list)
+    argument_list: $ => seq(
+      token.immediate(prec(1, '(')),
+      commaSep($.expression),
+      ')',
+    ),
+
+    // a member may be named like a keyword, as in task.await()
+    member_expression: $ => prec(PREC.postfix, seq(
+      field('object', $.expression),
+      '.',
+      field('property', $.identifier),
     )),
 
-    argument_list: $ => seq('(', commaSep($._expression), ')'),
+    index_expression: $ => prec(PREC.postfix, seq(
+      field('object', $.expression),
+      token.immediate(prec(1, '[')),
+      field('index', $.expression),
+      ']',
+    )),
 
-    member_expression: $ => prec(PREC.member, seq(
-      field('object', $._expression),
-      field('operator', choice('.', '?.')),
+    // xs[1:3], xs[:3], xs[1:] and xs[:]
+    slice_expression: $ => prec(PREC.postfix, seq(
+      field('object', $.expression),
+      token.immediate(prec(1, '[')),
+      optional(field('start', $.expression)),
+      ':',
+      optional(field('end', $.expression)),
+      ']',
+    )),
+
+    // obj.key? and xs[10]? ask whether the member or index exists
+    exists_expression: $ => prec(PREC.postfix, seq($.expression, '?')),
+
+    go_expression: $ => prec(PREC.unary, seq('go', $.expression)),
+
+    await_expression: $ => prec(PREC.unary, seq('await', $.expression)),
+
+    // await.all(a, b), await.any(a, b), await.race(a, b), await.timeout(t, ms)
+    await_group_expression: $ => seq(
+      'await',
+      '.',
+      field('kind', alias(choice('all', 'any', 'race', 'timeout'), $.identifier)),
+      field('arguments', alias($._spaced_argument_list, $.argument_list)),
+    ),
+
+    // nothing else can follow await.all, so its '(' may stand apart
+    _spaced_argument_list: $ => seq('(', commaSep($.expression), ')'),
+
+    // catch(risky()) and catch { ... } give the error that was thrown, or nil
+    catch_expression: $ => seq(
+      'catch',
       choice(
-        field('property', $.identifier),
-        $.optional_check
-      )
-    )),
+        seq('(', field('body', $.expression), ')'),
+        field('body', $.block),
+      ),
+    ),
 
-    optional_check: $ => seq(field('property', $.identifier), '?'),
+    throw_expression: $ => prec.right(seq('throw', optional($.expression))),
 
-    index_expression: $ => prec(PREC.member, seq(
-      field('object', $._expression),
-      '[',
-      field('index', $._expression),
-      ']'
-    )),
+    array: $ => seq('[', commaSep($.expression), ']'),
 
-    object_literal: $ => prec(PREC.assignment - 1, seq(
-      optional(field('type', $.identifier)),
-      '{',
-      commaSep($.object_property),
-      '}'
-    )),
+    object: $ => seq('{', commaSep($.pair), '}'),
 
-    object_property: $ => seq(
+    // a key may be named like a keyword
+    pair: $ => seq(
       field('key', $.identifier),
       ':',
-      field('value', $._expression)
+      field('value', $.expression),
     ),
 
-    array_literal: $ => seq(
-      '[',
-      commaSep($._expression),
-      ']'
-    ),
+    // --- Literals ---
 
-    // FIX 6: Replaced the ambiguous await block (repeat($.case_clause) allowed
-    // zero cases, conflicting with an empty block) with an explicit node.
-    await_expression: $ => prec.left(PREC.unary, seq(
-      $._keyword_await,
-      optional(choice(
-        $.await_select_block,
-        $._expression
-      ))
-    )),
+    identifier: _ => /[\p{L}_][\p{L}\p{Nd}_]*/,
 
-    await_select_block: $ => seq(
-      '{',
-      repeat1($.case_clause),  // at least one case required to distinguish from empty block
-      '}'
-    ),
-
-    catch_expression: $ => prec.left(PREC.unary, seq(
-      $._keyword_catch,
-      $._expression
-    )),
-
-    go_expression: $ => prec.left(PREC.unary, seq(
-      $._keyword_go,
-      $._expression
-    )),
-
-    // --- Type Keywords ---
-    _type_int: $ => 'int',
-    _type_float: $ => 'float',
-    _type_str: $ => 'str',
-    _type_bool: $ => 'bool',
-
-    // --- Keywords ---
-    _keyword_package: $ => 'package',
-    _keyword_imports: $ => 'imports',
-    _keyword_fn: $ => 'fn',
-    _keyword_var: $ => 'var',
-    _keyword_let: $ => 'let',
-    _keyword_if: $ => 'if',
-    _keyword_else: $ => 'else',
-    _keyword_while: $ => 'while',
-    _keyword_for: $ => 'for',
-    _keyword_return: $ => 'return',
-    _keyword_break: $ => 'break',
-    _keyword_continue: $ => 'continue',
-    _keyword_echo: $ => 'echo',
-    _keyword_throw: $ => 'throw',
-    _keyword_switch: $ => 'switch',
-    _keyword_case: $ => 'case',
-    // FIX 3 (cont): Added missing _keyword_default.
-    _keyword_default: $ => 'default',
-    _keyword_struct: $ => 'struct',
-    _keyword_nil: $ => 'nil',
-    _keyword_true: $ => 'true',
-    _keyword_false: $ => 'false',
-    _keyword_is: $ => 'is',
-    _keyword_await: $ => 'await',
-    _keyword_catch: $ => 'catch',
-    _keyword_go: $ => 'go',
-
-    // --- Literals & Basic types ---
-    identifier: $ => /[a-zA-Z_][a-zA-Z0-9_]*/,
-
-    number: $ => /\d+(\.\d+)?/,
+    number: _ => /\d+(\.\d+)?/,
 
     string: $ => seq(
       '"',
-      repeat(choice(/[^"\\]+/, $.escape_sequence)),
-      '"'
+      repeat(choice(
+        alias(token.immediate(prec(1, /[^"\\]+/)), $.string_content),
+        $.escape_sequence,
+      )),
+      token.immediate('"'),
     ),
 
-    template_literal: $ => seq(
+    // `Hello {name}`
+    template_string: $ => seq(
       '`',
       repeat(choice(
-        token.immediate(/[^`\\{]+/),
+        alias(token.immediate(prec(1, /[^`\\{]+/)), $.string_content),
         $.escape_sequence,
-        $.template_expression
+        $.interpolation,
       )),
-      '`'
+      token.immediate('`'),
     ),
 
-    template_expression: $ => seq(
-      '{',
-      $._expression,
-      '}'
-    ),
+    interpolation: $ => seq(token.immediate('{'), $.expression, '}'),
 
-    escape_sequence: $ => /\\./,
+    escape_sequence: _ => token.immediate(/\\(.|\n)/),
 
-    block: $ => seq('{', repeat($._statement), '}'),
-
-    // FIX 7: Replaced fragile block-comment regex with token(seq(...)) as
-    // recommended by Tree-sitter. The original regex failed on /** docs */ style
-    // comments and other valid inputs.
-    comment: $ => choice(
-      token(seq('//', /.*/)),
-      token(seq(
-        '/*',
-        /[^*]*\*+([^/*][^*]*\*+)*/,
-        '/'
-      ))
-    ),
-  }
+    comment: _ => token(choice(
+      seq('//', /[^\n]*/),
+      seq('/*', /[^*]*\*+([^/*][^*]*\*+)*/, '/'),
+    )),
+  },
 });
 
+/**
+ * A comma-separated list that may be empty and may end with a comma
+ *
+ * @param {RuleOrLiteral} rule
+ */
 function commaSep(rule) {
   return optional(seq(rule, repeat(seq(',', rule)), optional(',')));
 }
