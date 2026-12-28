@@ -19,7 +19,7 @@
     "url": "git+https://github.com/hxkhan/tree-sitter-evie.git"
   },
   "funding": "",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "author": {
     "name": "Hassan",
     "email": "mail@hxkhan.dev",

@@ -1,7 +1,7 @@
 /**
  * @file Support for the Evie programming language.
  * @author Hassan <mail@hxkhan.dev>
- * @license MIT
+ * @license Apache-2.0
  */
 
 /// <reference types="tree-sitter-cli/dsl" />
