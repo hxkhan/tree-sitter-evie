@@ -57,6 +57,7 @@ export default grammar({
       $.class_declaration,
       $.variable_declaration,
       $.assignment_statement,
+      $.update_statement,
       $.if_statement,
       $.while_statement,
       $.for_statement,
@@ -88,6 +89,12 @@ export default grammar({
       field('right', $.expression),
     ),
 
+    // x++ and x-- add or take away one; they are statements and have no value
+    update_statement: $ => seq(
+      field('target', $.expression),
+      field('operator', choice('++', '--')),
+    ),
+
     // `fn name() {}` at the start of a statement declares name; anywhere else
     // it is a value
     function_declaration: $ => prec(1, seq(
@@ -102,11 +109,12 @@ export default grammar({
       seq('=>', field('body', $._arrow_body)),
     ),
 
-    // an arrow body is a value, or an assignment or echo, as in
+    // an arrow body is a value, or an assignment, update or echo, as in
     // `fn reset() => this.n = 0`
     _arrow_body: $ => prec.right(choice(
       $.expression,
       $.assignment_statement,
+      $.update_statement,
       $.echo_statement,
     )),
 

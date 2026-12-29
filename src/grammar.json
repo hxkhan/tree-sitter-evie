@@ -186,6 +186,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "update_statement"
+        },
+        {
+          "type": "SYMBOL",
           "name": "if_statement"
         },
         {
@@ -363,6 +367,36 @@
         }
       ]
     },
+    "update_statement": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "target",
+          "content": {
+            "type": "SYMBOL",
+            "name": "expression"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "operator",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "STRING",
+                "value": "++"
+              },
+              {
+                "type": "STRING",
+                "value": "--"
+              }
+            ]
+          }
+        }
+      ]
+    },
     "function_declaration": {
       "type": "PREC",
       "value": 1,
@@ -439,6 +473,10 @@
           {
             "type": "SYMBOL",
             "name": "assignment_statement"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "update_statement"
           },
           {
             "type": "SYMBOL",

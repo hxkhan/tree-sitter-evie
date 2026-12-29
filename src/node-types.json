@@ -158,6 +158,10 @@
         "named": true
       },
       {
+        "type": "update_statement",
+        "named": true
+      },
+      {
         "type": "variable_declaration",
         "named": true
       },
@@ -656,6 +660,10 @@
           {
             "type": "expression",
             "named": true
+          },
+          {
+            "type": "update_statement",
+            "named": true
           }
         ]
       },
@@ -703,6 +711,10 @@
           },
           {
             "type": "expression",
+            "named": true
+          },
+          {
+            "type": "update_statement",
             "named": true
           }
         ]
@@ -1227,6 +1239,36 @@
     }
   },
   {
+    "type": "update_statement",
+    "named": true,
+    "fields": {
+      "operator": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "++",
+            "named": false
+          },
+          {
+            "type": "--",
+            "named": false
+          }
+        ]
+      },
+      "target": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "expression",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "variable_declaration",
     "named": true,
     "fields": {
@@ -1353,6 +1395,10 @@
     "named": false
   },
   {
+    "type": "++",
+    "named": false
+  },
+  {
     "type": "+=",
     "named": false
   },
@@ -1362,6 +1408,10 @@
   },
   {
     "type": "-",
+    "named": false
+  },
+  {
+    "type": "--",
     "named": false
   },
   {

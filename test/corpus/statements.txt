@@ -233,3 +233,47 @@ x := 1 // trailing
   (comment)
   (comment)
   (comment))
+
+==================
+Increment and decrement
+==================
+
+i++
+o.n--
+a[0]++
+fn bump() => this.n++
+x := i + +i
+y := i - -i
+
+---
+
+(source_file
+  (update_statement
+    (identifier))
+  (update_statement
+    (member_expression
+      (identifier)
+      (identifier)))
+  (update_statement
+    (index_expression
+      (identifier)
+      (number)))
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (update_statement
+      (member_expression
+        (identifier)
+        (identifier))))
+  (variable_declaration
+    (identifier)
+    (binary_expression
+      (identifier)
+      (unary_expression
+        (identifier))))
+  (variable_declaration
+    (identifier)
+    (binary_expression
+      (identifier)
+      (unary_expression
+        (identifier)))))
