@@ -2383,7 +2383,7 @@
     },
     "number": {
       "type": "PATTERN",
-      "value": "\\d+(\\.\\d+)?"
+      "value": "\\d+(\\.\\d+)?([eE][+-]?\\d+)?"
     },
     "string": {
       "type": "SEQ",

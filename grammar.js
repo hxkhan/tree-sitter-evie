@@ -365,7 +365,7 @@ export default grammar({
 
     identifier: _ => /[\p{L}_][\p{L}\p{Nd}_]*/,
 
-    number: _ => /\d+(\.\d+)?/,
+    number: _ => /\d+(\.\d+)?([eE][+-]?\d+)?/,
 
     string: $ => seq(
       '"',

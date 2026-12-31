@@ -375,3 +375,24 @@ false
     (number))
   (expression_statement
     (number)))
+
+==================
+Numbers with an exponent
+==================
+
+x := 1e6
+y := 2.5e-3
+z := 1E+2
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (number))
+  (variable_declaration
+    (identifier)
+    (number))
+  (variable_declaration
+    (identifier)
+    (number)))
