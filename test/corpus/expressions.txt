@@ -396,3 +396,22 @@ z := 1E+2
   (variable_declaration
     (identifier)
     (number)))
+
+================================================================================
+Raw strings
+================================================================================
+
+x := r"\d+\n"
+r := r"" + r
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (raw_string))
+  (variable_declaration
+    (identifier)
+    (binary_expression
+      (raw_string)
+      (identifier))))

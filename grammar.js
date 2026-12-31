@@ -208,6 +208,7 @@ export default grammar({
       $.identifier,
       $.number,
       $.string,
+      $.raw_string,
       $.template_string,
       $.nil,
       $.true,
@@ -375,6 +376,9 @@ export default grammar({
       )),
       token.immediate('"'),
     ),
+
+    // r"\d+": nothing inside is an escape
+    raw_string: _ => token(seq('r"', /[^"]*/, '"')),
 
     // `Hello {name}`
     template_string: $ => seq(

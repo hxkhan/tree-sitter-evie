@@ -76,6 +76,10 @@
         "named": true
       },
       {
+        "type": "raw_string",
+        "named": true
+      },
+      {
         "type": "slice_expression",
         "named": true
       },
@@ -1594,6 +1598,10 @@
   {
     "type": "package",
     "named": false
+  },
+  {
+    "type": "raw_string",
+    "named": true
   },
   {
     "type": "return",
